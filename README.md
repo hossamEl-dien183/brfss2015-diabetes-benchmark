@@ -1,5 +1,7 @@
 # Diabetes Risk Classification on BRFSS 2015
 
+Kaggle notebook (runs end to end with outputs): https://www.kaggle.com/code/hossameldien183/diabetes-risk-prediction-a-reproducible-benchmark
+
 A reproducible benchmark on a widely used public health dataset, and a direct test of what actually limits performance.
 
 <!-- LIVE DEMO: add "Live dashboard: <url>" here once the free deploy is up and checked. -->
