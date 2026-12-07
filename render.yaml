@@ -1,0 +1,12 @@
+# Render blueprint: free web service, no card required.
+# Free tier spins down after 15 minutes idle and takes about a minute to wake.
+services:
+  - type: web
+    name: brfss2015-diabetes-dashboard
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:server
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9

@@ -1,0 +1,13 @@
+# the raw BRFSS file is public; keep it out and let people download it
+data/diabetes_binary_health_indicators_BRFSS2015.csv
+
+# python cruft
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
