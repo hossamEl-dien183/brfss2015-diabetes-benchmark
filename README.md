@@ -1,10 +1,10 @@
 # Diabetes Risk Classification on BRFSS 2015
 
-A reproducible benchmark on a widely used public health dataset, and an analysis of why published scores on that dataset differ so much from each other.
+A reproducible benchmark on a widely used public health dataset, and a direct test of what actually limits performance.
 
 <!-- LIVE DEMO: add "Live dashboard: <url>" here once the free deploy is up and checked. -->
 
-The short version: six model families land within 0.007 ROC-AUC of each other at about 0.82. The limit is the data, not the model. Scores of 0.95 and above reported on the same file come from protocols that keep duplicate records or oversample before splitting the data, and neither survives a clean split.
+The short version: six model families land within 0.007 ROC-AUC of each other at about 0.82. The limit is the data, not the model.
 
 ## The question
 
@@ -13,7 +13,7 @@ The starting point was a practical one. A first pass with class weighting and th
 Two questions:
 
 1. How much of the performance is model choice, and how much is the signal available in 21 self-reported survey answers?
-2. How much of the gap between published scores on this exact file is methodology rather than skill?
+2. How much of the result is methodology: the split, the duplicate rows, the resampling, and the threshold?
 
 ## Dataset
 
@@ -34,7 +34,7 @@ The file is public. It is mirrored on Kaggle as the [Diabetes Health Indicators 
 - The test set scored **once**, after every choice had been made. It was not used for model selection, hyperparameter search, or threshold selection.
 - Test set: 45,895 records, of which 7,019 are positive.
 
-This ordering is the point of the repository. Selecting a threshold on the test set is the single most common way these results get inflated, and it is easy to do by accident.
+This ordering is the point of the repository. Selecting a threshold on the test set inflates the score, and it is easy to do by accident.
 
 ## Results
 
@@ -50,8 +50,6 @@ Held-out test performance, threshold selected on the validation set (test n = 45
 | Logistic regression | 0.8133 | not computed | 0.36 | 0.67 | 0.47 |
 
 PR-AUC for logistic regression was not computed in the notebook; the cell is left blank rather than estimated.
-
-An independent replication of the same protocol on the same deduplicated file returned test ROC-AUC 0.8199, PR-AUC 0.4486, precision 0.390, recall 0.622 and F1 0.479 at a validation-selected threshold of 0.24, consistent with the table above.
 
 Every row is in the repository. The notebook's saved outputs print the held-out test report, ROC-AUC and PR-AUC for the random forest, logistic regression, XGBoost, LightGBM and soft-vote ensemble; `models/model_evaluation.json` holds the same figures for all seven models, including the stacking ensemble, exactly as the dashboard reads them.
 
@@ -99,7 +97,7 @@ Raising recall from the max-F1 point to 0.90 recovers 43 more true cases per 1,0
 
 ## The resampling experiment
 
-SMOTE is the usual first answer, so it was tested directly rather than argued about. Published results on this file often apply it; this experiment asks what it actually does, by running the same model, seed and file three ways. XGBoost, deduplicated file (229,474 records; 15.29% positive before resampling), SMOTE with k = 5 neighbours:
+SMOTE is the usual first answer, so it was tested directly rather than argued about. The same model, seed and file are run three ways. XGBoost, deduplicated file (229,474 records; 15.29% positive before resampling), SMOTE with k = 5 neighbours:
 
 | Variant | Resampling | ROC-AUC | PR-AUC | Precision | Recall | F1 | Accuracy | Threshold |
 |---|---|---|---|---|---|---|---|---|
@@ -113,11 +111,7 @@ What it shows:
 
 - **Resampling inside the training data does nothing to discrimination.** B moves ROC-AUC from 0.8191 to 0.8196. What it changes is the precision-recall balance: precision rises from 0.369 to 0.392 as recall falls from 0.655 to 0.600 at the corresponding threshold. That is a different operating point, not a better model.
 - **Resampling before the split produces a jump of about 0.11 ROC-AUC**, to 0.9325. This is not a clean causal estimate of leakage. SMOTE interpolates synthetic points between neighbouring real rows, so variant C's test set contains synthetic positives built from training rows: it is a different sample, not the same cases scored again. Its positive prevalence is about 33% rather than 15.3%, which is why its PR-AUC, precision and F1 are not comparable to A and B.
-- An invalid pipeline of this kind reaches 0.93, not the 0.99 that appears in some published results on this file. The remainder plausibly comes from retaining the 24,206 duplicate rows.
-
-## Comparison with published work on the same file
-
-Published results on this file range from 0.82 to 0.99. The scores above 0.95 come from protocols that keep the duplicate records or resample before splitting; on a clean split the reproducible range is 0.82 to 0.83.
+- An invalid pipeline of this kind reaches 0.93. Higher figures need the duplicate rows kept as well.
 
 ## Limitations
 
@@ -167,7 +161,7 @@ Python 3.11 or newer. The pickled models were built with scikit-learn 1.9.1, whi
 python app.py
 ```
 
-Then open http://127.0.0.1:8050. The app reads `data/diabetes_dashboard_df.csv` and `models/model_evaluation.json`, both in the repo, so it starts without training anything. The prediction page loads the joblib model you pick, on first use.
+Then open `http://127.0.0.1:8050`. The app reads `data/diabetes_dashboard_df.csv` and `models/model_evaluation.json`, both in the repo, so it starts without training anything. The prediction page loads the joblib model you pick, on first use.
 
 ### The analysis
 
@@ -186,7 +180,6 @@ This refits the seven models on the same split and rewrites `models/model_evalua
 ## References
 
 1. Centers for Disease Control and Prevention. Behavioral Risk Factor Surveillance System, 2015 survey data and documentation. Atlanta: CDC.
-2. Diabetes Health Indicators Dataset, Kaggle mirror of the BRFSS 2015 file: https://www.kaggle.com/datasets/alexteboul/diabetes-health-indicators-dataset
 
 ## Author
 
