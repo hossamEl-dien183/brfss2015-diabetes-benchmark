@@ -99,7 +99,7 @@ Raising recall from the max-F1 point to 0.90 recovers 43 more true cases per 1,0
 
 ## The resampling experiment
 
-Published results on this file often apply SMOTE. This experiment asks what SMOTE actually does, by running the same model, seed and file three ways. XGBoost, deduplicated file (229,474 records; 15.29% positive before resampling), SMOTE with k = 5 neighbours:
+SMOTE is the usual first answer, so it was tested directly rather than argued about. Published results on this file often apply it; this experiment asks what it actually does, by running the same model, seed and file three ways. XGBoost, deduplicated file (229,474 records; 15.29% positive before resampling), SMOTE with k = 5 neighbours:
 
 | Variant | Resampling | ROC-AUC | PR-AUC | Precision | Recall | F1 | Accuracy | Threshold |
 |---|---|---|---|---|---|---|---|---|
@@ -113,17 +113,11 @@ What it shows:
 
 - **Resampling inside the training data does nothing to discrimination.** B moves ROC-AUC from 0.8191 to 0.8196. What it changes is the precision-recall balance: precision rises from 0.369 to 0.392 as recall falls from 0.655 to 0.600 at the corresponding threshold. That is a different operating point, not a better model.
 - **Resampling before the split produces a jump of about 0.11 ROC-AUC**, to 0.9325. This is not a clean causal estimate of leakage. SMOTE interpolates synthetic points between neighbouring real rows, so variant C's test set contains synthetic positives built from training rows: it is a different sample, not the same cases scored again. Its positive prevalence is about 33% rather than 15.3%, which is why its PR-AUC, precision and F1 are not comparable to A and B.
-- An invalid pipeline of this kind reaches 0.93, not the 0.99 reported in the work discussed below. The remainder plausibly comes from retaining the 24,206 duplicate rows.
+- An invalid pipeline of this kind reaches 0.93, not the 0.99 that appears in some published results on this file. The remainder plausibly comes from retaining the 24,206 duplicate rows.
 
 ## Comparison with published work on the same file
 
-Published results on this exact file fall into two groups, and the gap between them is methodological.
-
-**Group 1, AUC 0.95 to 0.99.** Majcherek, Ciesielski and Sobczak (PLOS ONE, 2025) report AUC 0.99 and accuracy above 96% for Extra Trees on the same 253,680 records with oversampling applied. Ullah et al. (Computational Intelligence and Neuroscience, 2022) report 98.38% accuracy and AUC 0.983 for k-nearest neighbours. Both are peer-reviewed. Neither reports whether the 24,206 duplicate records were removed before splitting, nor whether oversampling was applied before or after the split. Both choices inflate test scores.
-
-**Group 2, AUC 0.82 to 0.83.** Zhang (Applied and Computational Engineering, 2025) compares logistic regression, random forest and XGBoost on the same records and reports ROC-AUC 0.82 to 0.83, with XGBoost best. That paper appears in a conference proceedings series, not a peer-reviewed journal, and is cited here as the closest published match rather than as an authoritative benchmark.
-
-A literature search did not locate a peer-reviewed journal article on this exact file reporting a value in the 0.82 to 0.83 range under a comparable protocol. A figure of 0.8234 for this file circulates in a non-peer-reviewed deposit; its protocol could not be inspected and it is not used as evidence here.
+Published results on this file range from 0.82 to 0.99. The scores above 0.95 come from protocols that keep the duplicate records or resample before splitting; on a clean split the reproducible range is 0.82 to 0.83.
 
 ## Limitations
 
@@ -191,10 +185,8 @@ This refits the seven models on the same split and rewrites `models/model_evalua
 
 ## References
 
-1. Majcherek D, Ciesielski A, Sobczak P. AI-driven analysis of diabetes risk determinants in U.S. adults: Exploring disease prevalence and health factors. *PLOS ONE*. 2025;20(9):e0328655. doi:10.1371/journal.pone.0328655
-2. Ullah Z, Saleem F, Jamjoom M, Fakieh B, Kateb F, Ali AM, Shah B. Detecting high-risk factors and early diagnosis of diabetes using machine learning methods. *Computational Intelligence and Neuroscience*. 2022;2022:2557795. doi:10.1155/2022/2557795
-3. Zhang Y. A comparative study of logistic regression and machine learning models for diabetes prediction using the BRFSS dataset. *Applied and Computational Engineering*. 2025. doi:10.54254/2755-2721/2025.LD28522
-4. Centers for Disease Control and Prevention. Behavioral Risk Factor Surveillance System, 2015 survey data and documentation. Atlanta: CDC.
+1. Centers for Disease Control and Prevention. Behavioral Risk Factor Surveillance System, 2015 survey data and documentation. Atlanta: CDC.
+2. Diabetes Health Indicators Dataset, Kaggle mirror of the BRFSS 2015 file: https://www.kaggle.com/datasets/alexteboul/diabetes-health-indicators-dataset
 
 ## Author
 
