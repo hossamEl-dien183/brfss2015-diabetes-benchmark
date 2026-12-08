@@ -139,6 +139,10 @@ CUSTOM_CSS = """
 .risk-low {background: #dcfce7; color: #166534;}
 .risk-banner h3 {margin: 0 0 4px 0; font-size: 1.2rem;}
 .risk-banner p {margin: 0; font-size: 0.88rem;}
+.demo-note {background: #fff7ed; border: 1px solid #fed7aa; border-left: 4px solid #F59E0B;
+  border-radius: 10px; padding: 14px 18px; margin: 6px 0 16px 0; color: #7c2d12;
+  font-size: 0.88rem; line-height: 1.45;}
+.demo-note strong {color: #9a3412;}
 .form-title {color: #243B64; font-size: 1rem; font-weight: 650; margin: 18px 0 4px 0;}
 </style>
 """
@@ -1254,19 +1258,32 @@ def render_model_performance(eval_data: dict) -> None:
 
 def render_prediction(eval_data: dict) -> None:
     all_models = eval_data.get("models", {})
-    st.markdown("### Diabetes Prediction")
-    st.caption("Interactive clinical risk prediction powered by the trained ML pipelines")
+    st.markdown("### Prediction Demo")
+    st.caption(
+        "An interactive demo of the trained pipelines: change the survey answers and watch "
+        "how the model score moves."
+    )
     if not all_models:
         st.error("Models not loaded. Run train_models.py to generate trained pipelines.")
         return
 
+    st.markdown(
+        '<div class="demo-note"><strong>Educational demo, not a health check.</strong> '
+        "This page runs a model trained on the 2015 BRFSS self-reported survey, where the "
+        "answers were recorded independently of any clinical test. The score it prints is a "
+        "model output on survey answers: it is not a medical device, not medical advice, "
+        "and not a diagnosis. Please do not use it to judge your own or anyone else's "
+        "health.</div>",
+        unsafe_allow_html=True,
+    )
+
     available = [k for k in MODEL_ORDER if k in all_models]
-    preset_name = st.radio("Sample patient", list(PRESETS), horizontal=True, key="pred_preset")
+    preset_name = st.radio("Sample respondent", list(PRESETS), horizontal=True, key="pred_preset")
     preset = PRESETS[preset_name]
     sfx = preset_name.replace(" ", "_")
     yn = {0: "No (0)", 1: "Yes (1)"}
 
-    st.markdown('<p class="form-title">1. Model & Screening Mode</p>', unsafe_allow_html=True)
+    st.markdown('<p class="form-title">1. Model & Threshold Mode</p>', unsafe_allow_html=True)
     g1, g2 = st.columns(2)
     model_key = g1.selectbox(
         "Prediction Model",
@@ -1275,12 +1292,12 @@ def render_prediction(eval_data: dict) -> None:
         key="pred_model",
     )
     threshold_mode = g2.selectbox(
-        "Decision Threshold Mode",
+        "Threshold mode",
         ["f1", "f2"],
         format_func=lambda v: (
-            "Balanced F1 Threshold (Precision/Recall Balance)"
+            "F1-optimised threshold (balances precision and recall)"
             if v == "f1"
-            else "Clinical F2 Threshold (High Sensitivity Screening)"
+            else "F2-optimised threshold (favours recall)"
         ),
         key="pred_threshold_mode",
     )
@@ -1325,7 +1342,7 @@ def render_prediction(eval_data: dict) -> None:
     )
 
     st.markdown(
-        '<p class="form-title">3. Clinical History & Health Status</p>',
+        '<p class="form-title">3. Health & Survey Answers</p>',
         unsafe_allow_html=True,
     )
     c1, c2, c3 = st.columns(3)
@@ -1425,19 +1442,19 @@ def render_prediction(eval_data: dict) -> None:
 
     if prob >= max(threshold, 0.35):
         banner_cls = "risk-high"
-        headline = f"High Diabetes Risk ({prob * 100:.1f}%)"
+        headline = f"High model score ({prob * 100:.1f}%)"
     elif is_positive:
         banner_cls = "risk-moderate"
-        headline = f"Elevated Risk — Positive Screening ({prob * 100:.1f}%)"
+        headline = f"Above the demo threshold ({prob * 100:.1f}%)"
     else:
         banner_cls = "risk-low"
-        headline = f"Low Diabetes Risk ({prob * 100:.1f}%)"
+        headline = f"Low model score ({prob * 100:.1f}%)"
 
-    classification_label = "Diabetic (Positive)" if is_positive else "Non-Diabetic (Negative)"
+    position_label = "above the demo threshold" if is_positive else "below the demo threshold"
     st.markdown(
         f'<div class="risk-banner {banner_cls}"><h3>{headline}</h3>'
-        f"<p>Model: {selected_info['name']} | Decision: {classification_label} "
-        f"(cutoff t = {threshold * 100:.0f}%)</p></div>",
+        f"<p>Model: {selected_info['name']} | Score is {position_label} "
+        f"(t = {threshold * 100:.0f}%)</p></div>",
         unsafe_allow_html=True,
     )
     st.markdown(
@@ -1461,7 +1478,7 @@ def render_prediction(eval_data: dict) -> None:
                 "decreasing": {"color": PALETTE["non_diabetic"]},
                 "suffix": "% vs cutoff",
             },
-            title={"text": "Predicted Diabetes Probability", "font": {"size": 16, "color": "#172554"}},
+            title={"text": "Model score (predicted probability)", "font": {"size": 16, "color": "#172554"}},
             gauge={
                 "axis": {"range": [0, 100], "ticksuffix": "%"},
                 "bar": {"color": PALETTE["diabetic"] if is_positive else PALETTE["non_diabetic"]},
@@ -1499,7 +1516,7 @@ def render_prediction(eval_data: dict) -> None:
             {
                 "Model": info["short_name"],
                 "Probability (%)": round(p_model, 1),
-                "Outcome": "Positive" if p_model >= t_model else "Negative",
+                "Position": "Above threshold" if p_model >= t_model else "Below threshold",
             }
         )
     cons_df = pd.DataFrame(consensus_rows)
@@ -1508,19 +1525,19 @@ def render_prediction(eval_data: dict) -> None:
         x="Probability (%)",
         y="Model",
         orientation="h",
-        color="Outcome",
+        color="Position",
         text="Probability (%)",
-        title="All-Model Risk Consensus for This Patient",
+        title="All-Model Score Comparison for This Respondent",
         color_discrete_map={
-            "Positive": PALETTE["diabetic"],
-            "Negative": PALETTE["non_diabetic"],
+            "Above threshold": PALETTE["diabetic"],
+            "Below threshold": PALETTE["non_diabetic"],
         },
     )
     cons_fig.update_traces(
         texttemplate="%{x:.1f}%",
         textposition="outside",
         cliponaxis=False,
-        hovertemplate="%{y}<br>Risk Probability: %{x:.1f}%<extra></extra>",
+        hovertemplate="%{y}<br>Model score: %{x:.1f}%<extra></extra>",
     )
     style_figure(cons_fig, height=320)
     cons_fig.update_layout(
@@ -1541,7 +1558,7 @@ def main() -> None:
 
     view = st.sidebar.radio(
         "View",
-        ["Overview", "Patient Analysis", "Model Performance", "Diabetes Prediction"],
+        ["Overview", "Patient Analysis", "Model Performance", "Prediction Demo"],
         key="nav",
     )
     st.sidebar.caption(
