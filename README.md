@@ -4,7 +4,6 @@ Kaggle notebook (runs end to end with outputs): https://www.kaggle.com/code/hoss
 
 A reproducible benchmark on a widely used public health dataset, and a direct test of what actually limits performance.
 
-<!-- LIVE DEMO: add "Live dashboard: <url>" here once the free deploy is up and checked. -->
 
 The short version: six model families land within 0.007 ROC-AUC of each other at about 0.82. The limit is the data, not the model.
 
