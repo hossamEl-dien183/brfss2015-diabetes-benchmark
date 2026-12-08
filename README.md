@@ -4,6 +4,7 @@ Kaggle notebook (runs end to end with outputs): https://www.kaggle.com/code/hoss
 
 A reproducible benchmark on a widely used public health dataset, and a direct test of what actually limits performance.
 
+Live dashboard: https://brfss2015-diabetes-benchmark.streamlit.app/
 
 The short version: six model families land within 0.007 ROC-AUC of each other at about 0.82. The limit is the data, not the model.
 
