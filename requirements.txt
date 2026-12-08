@@ -1,5 +1,7 @@
 # dashboard
 dash>=2.14.0
+# Streamlit build of the same dashboard (streamlit_app.py)
+streamlit==1.65.0
 plotly>=5.18.0
 gunicorn>=21.2.0
 joblib>=1.3.0
