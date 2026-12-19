@@ -1,4 +1,4 @@
-"""Train and evaluate the exact ML models from Notebook.ipynb and save artifacts."""
+"""Train and evaluate the ML models from diabetes_brfss2015_benchmark.ipynb and save artifacts."""
 
 import json
 from pathlib import Path
@@ -7,6 +7,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from lightgbm import LGBMClassifier
+from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier, StackingClassifier, VotingClassifier
 from sklearn.linear_model import LogisticRegression
@@ -35,7 +36,7 @@ MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def build_preprocessor() -> ColumnTransformer:
-    """Create the ColumnTransformer matching Notebook.ipynb."""
+    """Create the ColumnTransformer matching diabetes_brfss2015_benchmark.ipynb."""
     category_features = ["BMI_Category", "Health_Status"]
     numerical_features = ["BMI", "MentHlth", "PhysHlth", "TotalUnhealthyDays"]
     return ColumnTransformer(
@@ -54,6 +55,16 @@ def clean_feature_name(raw_name: str) -> str:
             raw_name = raw_name[len(prefix) :]
             break
     return raw_name.replace("_", " ")
+
+
+def select_threshold(y_true: pd.Series, proba: np.ndarray, beta: float) -> float:
+    """Return the threshold that maximises F-beta on the validation split."""
+    grid = np.round(np.arange(0.05, 0.6001, 0.005), 3)
+    scores = [
+        fbeta_score(y_true, (proba >= t).astype(int), beta=beta, zero_division=0)
+        for t in grid
+    ]
+    return float(grid[int(np.argmax(scores))])
 
 
 def downsample_curve(x_vals: np.ndarray, y_vals: np.ndarray, max_points: int = 160):
@@ -113,6 +124,12 @@ def main() -> None:
         X, y, test_size=0.2, random_state=42, stratify=y
     )
 
+    # Validation split, used only to choose the decision thresholds. The test set is
+    # scored once, at the end, after both thresholds have been fixed here.
+    X_inner_train, X_val, y_inner_train, y_val = train_test_split(
+        X_train, y_train, test_size=0.2, random_state=42, stratify=y_train
+    )
+
     xgb_best = XGBClassifier(
         n_estimators=400,
         learning_rate=0.03,
@@ -146,8 +163,6 @@ def main() -> None:
             "key": "stacking_ensemble",
             "name": "Stacking Ensemble (XGB + LGB)",
             "short_name": "Stacking",
-            "threshold": 0.19,
-            "clinical_threshold": 0.10,
             "file": "stacking_ensemble.joblib",
             "estimator": StackingClassifier(
                 estimators=[
@@ -195,8 +210,6 @@ def main() -> None:
             "key": "voting_ensemble",
             "name": "Soft Voting Ensemble (XGB + LGB)",
             "short_name": "Soft Voting",
-            "threshold": 0.24,
-            "clinical_threshold": 0.12,
             "file": "voting_ensemble.joblib",
             "estimator": VotingClassifier(
                 estimators=[
@@ -243,8 +256,6 @@ def main() -> None:
             "key": "xgboost",
             "name": "XGBoost (Tuned)",
             "short_name": "XGBoost",
-            "threshold": 0.25,
-            "clinical_threshold": 0.12,
             "file": "xgboost.joblib",
             "estimator": xgb_best,
             "notes": "RandomizedSearchCV tuned gradient boosted trees (400 trees, depth 5, lr 0.03).",
@@ -253,8 +264,6 @@ def main() -> None:
             "key": "lightgbm",
             "name": "LightGBM (Tuned)",
             "short_name": "LightGBM",
-            "threshold": 0.23,
-            "clinical_threshold": 0.12,
             "file": "lightgbm.joblib",
             "estimator": lgb_best,
             "notes": "RandomizedSearchCV tuned histogram gradient boosting (250 trees, 31 leaves).",
@@ -263,8 +272,6 @@ def main() -> None:
             "key": "random_forest",
             "name": "Random Forest (Tuned)",
             "short_name": "Random Forest",
-            "threshold": 0.25,
-            "clinical_threshold": 0.12,
             "file": "random_forest.joblib",
             "estimator": RandomForestClassifier(
                 n_estimators=150,
@@ -281,21 +288,17 @@ def main() -> None:
             "key": "logistic_regression",
             "name": "Logistic Regression",
             "short_name": "Logistic Reg.",
-            "threshold": 0.20,
-            "clinical_threshold": 0.10,
             "file": "logistic_regression.joblib",
             "estimator": LogisticRegression(max_iter=1000, random_state=42),
-            "notes": "Linear baseline model with threshold tuning (t=0.20).",
+            "notes": "Linear baseline model; threshold chosen on the validation split.",
         },
         {
             "key": "decision_tree",
             "name": "Decision Tree (Pruned)",
             "short_name": "Decision Tree",
-            "threshold": 0.20,
-            "clinical_threshold": 0.10,
             "file": "decision_tree.joblib",
             "estimator": DecisionTreeClassifier(max_depth=10, random_state=42),
-            "notes": "Depth-pruned decision tree (max_depth=10) with threshold tuning (t=0.20).",
+            "notes": "Depth-pruned decision tree (max_depth=10); threshold chosen on the validation split.",
         },
     ]
 
@@ -303,6 +306,7 @@ def main() -> None:
         "dataset": {
             "total_rows": int(len(df)),
             "train_rows": int(len(X_train)),
+            "val_rows": int(len(X_val)),
             "test_rows": int(len(X_test)),
             "positive_rate_pct": round(float(y.mean() * 100), 2),
             "test_non_diabetic": int((y_test == 0).sum()),
@@ -318,17 +322,29 @@ def main() -> None:
     for spec in model_specs:
         key = spec["key"]
         print(f"Training {spec['name']}...")
+
+        # 1. Fit on the inner training portion and choose both thresholds on validation.
+        tuning_pipe = Pipeline([
+            ("preprocessor", build_preprocessor()),
+            ("model", clone(spec["estimator"])),
+        ])
+        tuning_pipe.fit(X_inner_train, y_inner_train)
+        val_proba = tuning_pipe.predict_proba(X_val)[:, 1]
+        t = select_threshold(y_val, val_proba, beta=1.0)
+        clinical_threshold = select_threshold(y_val, val_proba, beta=2.0)
+
+        # 2. Refit on the full training portion, with both thresholds now locked.
         pipe = Pipeline([
             ("preprocessor", build_preprocessor()),
-            ("model", spec["estimator"]),
+            ("model", clone(spec["estimator"])),
         ])
         pipe.fit(X_train, y_train)
 
         # Save model pipeline
         joblib.dump(pipe, MODELS_DIR / spec["file"], compress=3)
 
+        # 3. Score the test set once.
         y_proba = pipe.predict_proba(X_test)[:, 1]
-        t = spec["threshold"]
         y_pred = (y_proba >= t).astype(int)
 
         cm = confusion_matrix(y_test, y_pred)
@@ -340,17 +356,19 @@ def main() -> None:
         prec_curve, rec_curve, _ = precision_recall_curve(y_test, y_proba)
         pr_x, pr_y = downsample_curve(rec_curve[::-1], prec_curve[::-1])
 
+        # Threshold sweep from the validation split, not the test set, so no published
+        # curve can be read as a threshold chosen on test data.
         thresh_rows = []
-        all_t = sorted(set(sweep_thresholds + [spec["threshold"], spec["clinical_threshold"]]))
+        all_t = sorted(set(sweep_thresholds + [t, clinical_threshold]))
         for th in all_t:
-            preds_th = (y_proba >= th).astype(int)
+            preds_th = (val_proba >= th).astype(int)
             thresh_rows.append({
                 "threshold": th,
-                "precision": round(float(precision_score(y_test, preds_th, zero_division=0)), 4),
-                "recall": round(float(recall_score(y_test, preds_th, zero_division=0)), 4),
-                "f1": round(float(f1_score(y_test, preds_th, zero_division=0)), 4),
-                "f2": round(float(fbeta_score(y_test, preds_th, beta=2, zero_division=0)), 4),
-                "accuracy": round(float(accuracy_score(y_test, preds_th)), 4),
+                "precision": round(float(precision_score(y_val, preds_th, zero_division=0)), 4),
+                "recall": round(float(recall_score(y_val, preds_th, zero_division=0)), 4),
+                "f1": round(float(f1_score(y_val, preds_th, zero_division=0)), 4),
+                "f2": round(float(fbeta_score(y_val, preds_th, beta=2, zero_division=0)), 4),
+                "accuracy": round(float(accuracy_score(y_val, preds_th)), 4),
             })
 
         metrics = {
@@ -369,7 +387,7 @@ def main() -> None:
             "short_name": spec["short_name"],
             "file": spec["file"],
             "threshold": t,
-            "clinical_threshold": spec["clinical_threshold"],
+            "clinical_threshold": clinical_threshold,
             "notes": spec["notes"],
             "metrics": metrics,
             "confusion_matrix": {"tn": tn, "fp": fp, "fn": fn, "tp": tp},

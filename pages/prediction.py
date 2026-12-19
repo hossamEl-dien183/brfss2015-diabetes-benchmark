@@ -1,4 +1,4 @@
-"""Diabetes Prediction page using the trained ML pipelines from Notebook.ipynb."""
+"""Diabetes Prediction page using the trained ML pipelines from diabetes_brfss2015_benchmark.ipynb."""
 
 import json
 from functools import lru_cache
@@ -168,10 +168,16 @@ layout = html.Div(
             [
                 html.H1("Diabetes Prediction"),
                 html.P(
-                    "Interactive clinical risk prediction powered by the trained Notebook.ipynb ML pipelines"
+                    "Educational demo of the trained pipelines in diabetes_brfss2015_benchmark.ipynb"
                 ),
             ],
             className="page_header",
+        ),
+        html.Div(
+            "This page scores self-reported survey answers from the 2015 BRFSS. It is not a "
+            "medical device, not medical advice and not a diagnosis; please do not use it to "
+            "judge your own or anyone else's health.",
+            className="demo-note",
         ),
         html.Div(
             [

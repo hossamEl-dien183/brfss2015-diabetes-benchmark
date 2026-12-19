@@ -4,9 +4,13 @@ Kaggle notebook (runs end to end with outputs): https://www.kaggle.com/code/hoss
 
 A reproducible benchmark on a widely used public health dataset, and a direct test of what actually limits performance.
 
+What the model does: it classifies a self-reported survey answer. The label is whether the respondent has ever been told by a health professional that they have diabetes or prediabetes. It is not a diagnostic tool, and it does not predict who will develop diabetes later. The data is a single cross-sectional survey with no laboratory measurement in it, so the model ranks risk inside a population that was already surveyed; it cannot tell an individual whether they have the condition.
+
 Live dashboard: https://brfss2015-diabetes-benchmark.streamlit.app/
 
 The short version: six model families land within 0.007 ROC-AUC of each other at about 0.82. The limit is the data, not the model.
+
+![Dashboard overview](docs/dashboard/overview.png)
 
 ## The question
 
@@ -35,6 +39,8 @@ The file is public. It is mirrored on Kaggle as the [Diabetes Health Indicators 
 - Each model fitted on the inner training portion; its decision threshold chosen on the validation set as the threshold that maximises F1; the model then refitted on the full training portion.
 - The test set scored **once**, after every choice had been made. It was not used for model selection, hyperparameter search, or threshold selection.
 - Test set: 45,895 records, of which 7,019 are positive.
+- The same protocol is implemented twice, in the notebook and in `train_models.py`, and the two agree: fit on the inner training portion, choose the F1 and F2 thresholds on the validation split, refit on the full training portion, score the test set once. The thresholds in `models/model_evaluation.json` are the ones chosen on validation, not typed-in constants.
+- The threshold sweep the dashboard draws is computed on the validation split, so no published curve can be read as a threshold chosen on test data.
 
 This ordering is the point of the repository. Selecting a threshold on the test set inflates the score, and it is easy to do by accident.
 
@@ -44,33 +50,36 @@ Held-out test performance, threshold selected on the validation set (test n = 45
 
 | Model | ROC-AUC | PR-AUC | Precision | Recall | F1 |
 |---|---|---|---|---|---|
-| XGBoost | 0.820 | 0.4487 | 0.40 | 0.61 | 0.48 |
-| LightGBM | 0.8197 | 0.4481 | 0.38 | 0.64 | 0.48 |
-| Soft-vote ensemble (XGB + LGB) | 0.820 | 0.4487 | 0.39 | 0.62 | 0.48 |
-| Stacking ensemble (XGB + LGB) | 0.820 | 0.4488 | 0.39 | 0.61 | 0.48 |
-| Random forest | 0.8155 | 0.4396 | 0.40 | 0.58 | 0.47 |
-| Logistic regression | 0.8133 | not computed | 0.36 | 0.67 | 0.47 |
+| XGBoost | 0.8199 | 0.4490 | 0.39 | 0.62 | 0.48 |
+| LightGBM | 0.8197 | 0.4481 | 0.39 | 0.62 | 0.48 |
+| Soft-vote ensemble (XGB + LGB) | 0.8200 | 0.4488 | 0.39 | 0.62 | 0.48 |
+| Stacking ensemble (XGB + LGB) | 0.8199 | 0.4488 | 0.39 | 0.61 | 0.48 |
+| Random forest | 0.8155 | 0.4396 | 0.39 | 0.59 | 0.47 |
+| Logistic regression | 0.8133 | 0.4304 | 0.37 | 0.63 | 0.47 |
+| Decision tree (max_depth = 10) | 0.7999 | 0.4011 | 0.37 | 0.60 | 0.46 |
 
-PR-AUC for logistic regression was not computed in the notebook; the cell is left blank rather than estimated.
+PR-AUC for logistic regression comes from `train_models.py`; the notebook's logistic regression cell reports ROC-AUC only.
 
-Every row is in the repository. The notebook's saved outputs print the held-out test report, ROC-AUC and PR-AUC for the random forest, logistic regression, XGBoost, LightGBM and soft-vote ensemble; `models/model_evaluation.json` holds the same figures for all seven models, including the stacking ensemble, exactly as the dashboard reads them.
+Every row is in the repository. The notebook's saved outputs print the held-out test report and ROC-AUC for each model, and PR-AUC for the random forest, XGBoost, LightGBM and both ensembles; `models/model_evaluation.json` holds the full set for all seven models, including the logistic regression PR-AUC, exactly as the dashboard reads them.
 
-**Reading the table.** ROC-AUC spans 0.813 to 0.820 and F1 spans 0.47 to 0.48 across six model families, two of them ensembles. The total spread is 0.007 ROC-AUC, which is within the variation produced by changing a random seed. Class weighting, threshold tuning, hyperparameter search, feature engineering and two forms of ensembling each moved the operating point along a single curve. None of them moved the curve.
+**Reading the table.** Across the six non-tree models ROC-AUC spans 0.813 to 0.820 and F1 spans 0.47 to 0.48, and the total spread is 0.007 ROC-AUC, which is within the variation produced by changing a random seed. The pruned decision tree sits at 0.7999, about 0.02 lower, which is the usual gap between a single tree and an ensemble; it is in the table rather than dropped because it is the only model in the set that can be read as rules. Class weighting, threshold tuning, hyperparameter search, feature engineering and two forms of ensembling each moved the operating point along a single curve. None of them moved the curve.
 
 ## Dashboard
 
-`app.py` is a Dash app that turns the study into something a non-specialist can click through. Four pages:
+`app.py` is a Dash app that turns the study into something a non-specialist can click through, and `streamlit_app.py` is the same dashboard rebuilt in Streamlit, which is the build behind the live link. Both read the same `data/diabetes_dashboard_df.csv` and `models/model_evaluation.json`. Four pages:
 
 - **Overview** — prevalence by age, sex, BMI, general health, education and income, with filters that redraw every chart.
 - **Patient Analysis** — a filtered population broken down by risk factors, clinical and lifestyle variables, health burden, socioeconomic status, and correlations between them.
 - **Model Performance** — all-model benchmark, confusion matrix, ROC and precision-recall curves, threshold sweep and feature importance for each of the seven trained models, read from `models/model_evaluation.json`.
 - **Prediction** — enter a respondent profile and get a risk score from any of the trained models.
 
-![Overview page](docs/dashboard/overview.png)
-
 ![Patient Analysis page](docs/dashboard/patient_analysis.png)
 
 ![Model Performance page](docs/dashboard/model_performance.png)
+
+![Prediction page](docs/dashboard/prediction.png)
+
+The prediction page is a demo of the trained pipelines, not a health check. It scores survey answers and returns a probability; it gives no advice.
 
 ## Why accuracy is not reported
 
@@ -131,6 +140,8 @@ Moving from a risk model to a detector requires laboratory variables, and adding
 ```
 README.md
 app.py                                  Dash app entry point (multipage)
+streamlit_app.py                        the same dashboard rebuilt in Streamlit
+.streamlit/config.toml                  Streamlit theme and server settings
 pages/overview.py                       prevalence explorer
 pages/patient_analysis.py               population breakdown by risk factor
 pages/model_performance.py              curves, confusion matrix, threshold sweep
@@ -164,6 +175,14 @@ python app.py
 ```
 
 Then open `http://127.0.0.1:8050`. The app reads `data/diabetes_dashboard_df.csv` and `models/model_evaluation.json`, both in the repo, so it starts without training anything. The prediction page loads the joblib model you pick, on first use.
+
+The Streamlit build, which is what the live link runs:
+
+```bash
+streamlit run streamlit_app.py
+```
+
+Tested from a clean clone on Python 3.12: `pip install -r requirements.txt` resolves, both apps start, and all seven saved models load and score.
 
 ### The analysis
 

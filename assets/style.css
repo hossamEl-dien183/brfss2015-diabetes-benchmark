@@ -91,6 +91,19 @@ body {
     font-size: 14px;
 }
 
+/* Demo / scope note */
+.demo-note {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-left: 4px solid #f59e0b;
+    color: #78350f;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
 /* Filter Panel */
 .filter_panal {
     background: #ffffff;
