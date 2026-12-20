@@ -51,7 +51,7 @@ layout = html.Div(
                 html.H1("Model Performance"),
                 html.P(
                     f"Evaluation across {dataset_meta.get('test_rows', 45895):,} stratified test patients "
-                    f"({dataset_meta.get('encoded_features', 35)} processed features from Notebook.ipynb)"
+                    f"({dataset_meta.get('encoded_features', 35)} processed features from diabetes_brfss2015_benchmark.ipynb)"
                 ),
             ],
             className="page_header",

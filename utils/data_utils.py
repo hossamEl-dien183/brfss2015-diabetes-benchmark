@@ -226,7 +226,7 @@ def style_figure(fig: go.Figure, height: int = 370) -> go.Figure:
 
 
 def compute_bmi_category(bmi: float) -> str:
-    """Map numeric BMI to the exact BMI_Category bins from Notebook.ipynb."""
+    """Map numeric BMI to the exact BMI_Category bins from diabetes_brfss2015_benchmark.ipynb."""
     if bmi < 18.5:
         return "Underweight"
     if bmi < 25:
@@ -245,7 +245,7 @@ def compute_bmi_category(bmi: float) -> str:
 
 
 def compute_health_status(ment_hlth: int, phys_hlth: int) -> str:
-    """Compute Health_Status matching Notebook.ipynb."""
+    """Compute Health_Status matching diabetes_brfss2015_benchmark.ipynb."""
     if ment_hlth == 0 and phys_hlth == 0:
         return "No Issues"
     if ment_hlth > 0 and phys_hlth == 0:
